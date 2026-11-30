@@ -135,6 +135,7 @@ local ARRIVAL_DISTANCE = 1.0
 local WINDOW_PAUSE = 10.0
 local COUCH_PAUSE = 6.0
 local LOCKER_PAUSE = 6.0
+local DOOR_PAUSE = 6.0
 
 
 -- =========================================================
@@ -290,6 +291,8 @@ registerForEvent("onUpdate", function(deltaTime)
                 print("[Arora Route] Starting 6-second pause.")
             elseif routeWaypoint == "LOCKER" then
                 print("[Arora Route] Starting 6-second pause.")
+            elseif routeWaypoint == "DOOR" then
+                print("[Arora Route] Starting 6-second pause.")
             end
 
         end
@@ -308,6 +311,8 @@ registerForEvent("onUpdate", function(deltaTime)
             requiredPause = COUCH_PAUSE
         elseif routeWaypoint == "LOCKER" then
             requiredPause = LOCKER_PAUSE
+        elseif routeWaypoint == "DOOR" then
+            requiredPause = DOOR_PAUSE
         end
 
         if requiredPause and pauseElapsed >= requiredPause then
@@ -444,6 +449,70 @@ registerForEvent("onUpdate", function(deltaTime)
                 end
 
             -- =================================================
+            -- NEXT STAGE: LOCKER TO DOOR
+            -- =================================================
+
+            elseif routeWaypoint == "LOCKER" then
+
+                print("[Arora Route] Starting LOCKER TO DOOR.")
+
+                local ok, result = pcall(function()
+
+                    local controller = routeArora:GetAIControllerComponent()
+
+                    if not controller then
+                        error("AI controller unavailable.")
+                    end
+
+                    local destination = Vector4.new(
+                        -1387.8322753906,
+                        1269.2054443359,
+                        123.07493591309,
+                        1.0
+                    )
+
+                    local worldPosition = WorldPosition.new()
+
+                    worldPosition:SetVector4(destination)
+
+                    local positionSpec = AIPositionSpec.new()
+
+                    positionSpec:SetWorldPosition(worldPosition)
+
+                    local moveCmd = AIMoveToCommand.new()
+
+                    moveCmd.movementTarget = positionSpec
+                    moveCmd.movementType = moveMovementType.Walk
+                    moveCmd.desiredDistanceFromTarget = 0.5
+                    moveCmd.finishWhenDestinationReached = true
+                    moveCmd.ignoreNavigation = false
+                    moveCmd.useStart = true
+                    moveCmd.useStop = false
+
+                    controller:SendCommand(moveCmd)
+
+                    routeDestination = destination
+                    routeWaypoint = "DOOR"
+                    pauseElapsed = 0
+                    routeState = "MOVING"
+
+                    return "Walking command sent to DOOR."
+
+                end)
+
+                if ok then
+                    print("[Arora Route] SUCCESS: " .. tostring(result))
+                    print("[Arora Route] Monitoring actual NPC position.")
+                else
+                    routeState = "IDLE"
+                    routeArora = nil
+                    routeDestination = nil
+                    routeWaypoint = nil
+
+                    print("[Arora Route] ERROR: " .. tostring(result))
+                end
+
+            -- =================================================
             -- LOCKER: FINISH TEST
             -- =================================================
 
@@ -453,6 +522,18 @@ registerForEvent("onUpdate", function(deltaTime)
 
                 print("[Arora Route] LOCKER PAUSE COMPLETE.")
                 print("[Arora Route] COUCH TO LOCKER TEST FINISHED.")
+                print("[Arora Route] No additional movement command sent.")
+
+            -- =================================================
+            -- DOOR: FINISH TEST
+            -- =================================================
+
+            elseif routeWaypoint == "DOOR" then
+
+                routeState = "COMPLETE"
+
+                print("[Arora Route] DOOR PAUSE COMPLETE.")
+                print("[Arora Route] LOCKER TO DOOR TEST FINISHED.")
                 print("[Arora Route] No additional movement command sent.")
 
             end
@@ -476,6 +557,7 @@ registerForEvent("onInit", function()
     print("[Arora Route] Window pause: 10 seconds.")
     print("[Arora Route] Couch pause: 6 seconds.")
     print("[Arora Route] Locker pause: 6 seconds.")
+    print("[Arora Route] Door pause: 6 seconds.")
     print("[Arora Route] Automatic route progression enabled.")
 
 end)
